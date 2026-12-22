@@ -1,0 +1,109 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>CareerAI</title><style>:root{--teal:#0b7a75;--blue:#2457c5;--purple:#6941a5;--ink:#172033;--line:#d9e0ea}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;color:var(--ink);background:#f7f9fc}
+h1{font-size:clamp(1.8rem,5vw,3rem);line-height:1.15}
+nav{background:#fff;border-bottom:1px solid var(--line);display:flex;overflow-x:auto;gap:4px;padding:8px}
+nav a{padding:8px 12px;border-radius:6px;color:var(--ink);text-decoration:none;white-space:nowrap}nav a.on{background:var(--teal);color:#fff}
+main{padding:16px;max-width:900px;width:100%;margin:auto}
+.box{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+label{display:block;margin:10px 0 0;font-weight:600}
+input,select,textarea{width:100%;padding:10px;font:inherit;border:1px solid var(--line);border-radius:6px}textarea{min-height:80px}
+button{background:var(--blue);color:#fff;border:0;border-radius:6px;padding:10px 18px;margin:12px 8px 0 0;font:inherit;cursor:pointer;transition:.2s}button:hover{filter:brightness(1.15)}button:disabled{opacity:.5}
+.bar{background:var(--line);border-radius:4px;height:12px}.bar i{display:block;height:100%;border-radius:4px;background:var(--teal);transition:width .5s}
+.demo{background:#fff3cd;padding:8px 12px;border-radius:6px}
+#msg{position:fixed;bottom:8px;left:16px;right:16px;background:var(--ink);color:#fff;padding:10px;border-radius:6px}#msg:empty{display:none}
+#cv{white-space:pre-wrap;overflow-wrap:anywhere}#cv h2,#cv h3{margin:12px 0 0}
+.modern h2,.modern h3{color:var(--teal);border-bottom:2px solid}.classic{font-family:Georgia,serif;text-align:left}.classic h2{text-align:center}.bold h2{background:var(--purple);color:#fff;padding:12px}.bold h3{color:var(--purple)}
+@media(min-width:760px){.shell{display:flex;min-height:100vh}nav{flex-direction:column;width:200px;border-right:1px solid var(--line)}}
+@media print{body *{visibility:hidden}#cv,#cv *{visibility:visible}#cv{position:absolute;inset:0 0 auto;border:0;print-color-adjust:exact}}
+:root{color-scheme:light}:root{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}</style></head><body><div id="app"></div><p id="msg" role="status"></p><script>const ROLES={'Data Analyst':['Excel','SQL','Python','Statistics','Power BI','Communication'],
+'Data Scientist':['Python','SQL','Statistics','Machine Learning','Pandas','Data Visualization','Git'],
+'AI Engineer':['Python','Machine Learning','Deep Learning','APIs','Git','SQL'],
+'Web Developer':['HTML','CSS','JavaScript','React','Node.js','SQL','Git']};
+function demo(t,i){
+ const have=String(i.skills||'').split(',').map(s=>s.trim()).filter(Boolean),need=ROLES[i.role]||ROLES['Data Analyst'];
+ const low=have.map(s=>s.toLowerCase()),words=String(i.answer||'').trim().split(/\s+/).filter(Boolean).length;
+ if(t==='resume')return{summary:`Student of ${i.education||'(add education)'} with skills in ${i.skills||'(add skills)'}. ${i.objective||''}`,experience:i.experience||'',projects:i.projects||'',suggestions:['Add measurable results to each project.','Start bullet points with action verbs.']};
+ if(t==='linkedin')return{headlines:[`${i.role} in training | ${have.slice(0,3).join(', ')}`,`Student building ${i.role} skills`,`Aspiring ${i.role}`],about:`I am working toward a ${i.role} career. My skills include ${have.join(', ')}.`,experience:i.experience||'Describe your action, tool and result.',skills:need,recommendations:['Add a clear photo.','Feature your best project.']};
+ if(t==='questions')return{questions:i.type==='HR'?['Tell me about yourself.',`Why do you want to be a ${i.role}?`,'Describe a challenge you overcame.','How do you handle deadlines?','What is your biggest area to improve?']:need.slice(0,5).map(s=>`(${i.level}) How have you used ${s}, or how would you, as a ${i.role}?`)};
+ if(t==='evaluate')return{score:Math.min(70,words),feedback:`Demo scoring counts words only (${words}); it does not judge correctness.`,sample:'Use STAR: Situation, Task, Action, Result.'};
+ const matched=need.filter(s=>low.includes(s.toLowerCase())),missing=need.filter(s=>!matched.includes(s));
+ return{matched,missing,resources:missing.map(s=>`${s}: official documentation or a free introductory course, then one mini project.`)};
+}
+function readiness(rec){
+ const last=t=>rec.find(r=>r.type===t)?.data;
+ const cv=last('resume'),iv=rec.filter(r=>r.type==='interview'),sk=last('skills');
+ const resume=cv?Math.round(['name','email','education','skills','experience','projects','objective'].filter(k=>cv[k]?.trim()).length/7*100):0;
+ const avg=iv.length?Math.round(iv.reduce((s,r)=>s+(+r.data.score||0),0)/iv.length):0;
+ const total=sk?(sk.matched?.length||0)+(sk.missing?.length||0):0;
+ const skills=total?Math.round(sk.matched.length/total*100):0,linkedin=last('linkedin')?100:0;
+ return{resume,linkedin,interview:avg,sessions:iv.length,skills,overall:Math.round(resume*.3+linkedin*.1+avg*Math.min(iv.length/3,1)*.35+skills*.25)};
+}
+const $=s=>document.querySelector(s),app=$('#app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const list=a=>`<ul>${[].concat(a||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
+const say=t=>{$('#msg').textContent=t;clearTimeout(say.t);say.t=setTimeout(()=>$('#msg').textContent='',5000)};
+let me;
+let db={user:null,records:[],on:false};
+try{db=JSON.parse(localStorage.getItem('careerai'))||db}catch{}
+const keep=()=>{try{localStorage.setItem('careerai',JSON.stringify(db))}catch{say('Could not save on this device.')}};
+async function api(p,b){
+ if(p.startsWith('ai/'))return{demo:true,result:demo(p.slice(3),b)};
+ if(p==='records')db.records.unshift(b);
+ if(p==='start'){db.user={name:b.name,email:b.email};db.on=true}
+ if(p==='logout')db.on=false;
+ if(p==='me'){if(!db.on)throw Error('');return{user:db.user,records:db.records,stats:readiness(db.records),demo:true,roles:Object.keys(ROLES)}}
+ keep();return{};
+}
+async function run(btn,fn){btn.disabled=true;say('Working…');try{say('');await fn()}catch(e){say(e.message)}btn.disabled=false}
+const save=async(type,data)=>{await api('records',{type,data});me=await api('me')};
+const latest=t=>me.records.find(r=>r.type===t)?.data||{};
+const field=([k,label,big],v='')=>`<label>${label}${big?`<textarea name="${k}">${esc(v)}</textarea>`:`<input name="${k}" value="${esc(v)}" required>`}</label>`;
+const pick=(k,label,o)=>`<label>${label}<select name="${k}">${o.map(x=>`<option>${esc(x)}</option>`).join('')}</select></label>`;
+const data=f=>Object.fromEntries(new FormData(f));
+const tag=r=>r.demo?'<p class="demo">Demo mode: a predefined sample, not AI-generated.</p>':'<p>AI-generated. Check every fact before use.</p>';
+function form(html,button,fn){
+ $('#view').innerHTML=`<form class="box">${html}<button>${button}</button></form><div id="out"></div>`;
+ $('form').onsubmit=e=>{e.preventDefault();run(e.submitter,()=>fn(data(e.target)))};
+}
+const pages={
+dashboard(){const s=me.stats,bar=(n,v)=>`<p>${n}: ${v}%</p><div class="bar"><i style="width:${v}%"></i></div>`;
+ $('#view').innerHTML=`<div class="box"><b>${esc(me.user.name)}</b><br>${esc(me.user.email)}</div><div class="box"><h2>Readiness score: ${s.overall}/100</h2>${bar('Resume completion',s.resume)}${bar('LinkedIn draft saved',s.linkedin)}${bar('Average interview score',s.interview)}${bar('Skills match',s.skills)}<p>Answers practised: ${s.sessions}</p><small>Score = resume 30% + LinkedIn 10% + interview 35% (full weight after 3 answers) + skills 25%. It is a practice guide, not a hiring prediction.</small></div><div class="box"><h3>Interview history</h3>${me.records.filter(r=>r.type==='interview').map(r=>`<details><summary>${esc(r.data.score)}/100: ${esc(r.data.question)}</summary><p>${esc(r.data.answer)}</p><p>${esc(r.data.feedback)}${r.data.demo?' (demo)':''}</p></details>`).join('')||'No answers yet. Start in Interview.'}</div>`},
+resume(){const F=[['name','Name'],['email','Email'],['education','Education'],['skills','Skills (comma separated)'],['experience','Experience',1],['projects','Projects',1],['objective','Career objective',1]],old={...me.user,...latest('resume')};
+ const edit=(d,r)=>{$('#out').innerHTML=`<div class="box">${r?tag(r)+list(r.result.suggestions):''}<form id="ed">${field(['summary','Summary',1],d.summary)}${field(['experience','Experience',1],d.experience)}${field(['projects','Projects',1],d.projects)}${pick('template','Template',['modern','classic','bold'])}<button>Save and preview</button><button type="button" id="pdf">Download PDF</button></form></div><div class="box" id="cv"></div>`;
+  $('[name=template]').value=d.template||'modern';
+  const draw=x=>{$('#cv').className='box '+x.template;$('#cv').innerHTML=`<h2>${esc(x.name)}</h2>${esc(x.email)}`+[['Summary','summary'],['Education','education'],['Skills','skills'],['Experience','experience'],['Projects','projects']].filter(([,k])=>x[k]).map(([h,k])=>`<h3>${h}</h3>${esc(x[k])}`).join('')};
+  draw({...d,template:d.template||'modern'});
+  $('#ed').onsubmit=e=>{e.preventDefault();run(e.submitter,async()=>{Object.assign(d,data(e.target));draw(d);await save('resume',d);say('Saved')})};
+  $('#pdf').onclick=()=>{draw({...d,...data($('#ed'))});print()}};
+ form(F.map(f=>field(f,old[f[0]])).join(''),'Generate resume',async i=>{const r=await api('ai/resume',i),d={...i,...r.result,skills:i.skills,name:i.name};await save('resume',d);edit(d,r)});
+ if(old.summary)edit(old)},
+linkedin(){const show=r=>{const x=r.result;$('#out').innerHTML=`<div class="box">${tag(r)}<h3>Headlines</h3>${list(x.headlines)}<h3>About</h3><textarea>${esc(x.about)}</textarea><h3>Experience</h3><textarea>${esc(x.experience)}</textarea><h3>Suggested skills (add only ones you have)</h3>${list(x.skills)}<h3>Recommendations</h3>${list(x.recommendations)}</div>`};
+ form(pick('role','Target role',me.roles)+field(['skills','Your skills'],latest('resume').skills)+field(['experience','Experience to improve',1]),'Generate profile',async i=>{const r=await api('ai/linkedin',i);await save('linkedin',r);show(r)});
+ if(latest('linkedin').result)show(latest('linkedin'))},
+interview(){form(pick('role','Job role',me.roles)+pick('level','Difficulty',['Easy','Medium','Hard'])+pick('type','Question type',['Technical','HR']),'Start interview',async i=>{
+ const {result,demo}=await api('ai/questions',i),q=[].concat(result.questions),done=[];
+ const ask=()=>{const n=done.length;
+  if(n===q.length){$('#out').innerHTML=`<div class="box"><h2>Final report: ${Math.round(done.reduce((s,d)=>s+d.score,0)/n)}/100</h2>${done.map(d=>`<h3>${esc(d.question)}</h3><p><b>${d.score}/100.</b> ${esc(d.feedback)}</p><p>Improved answer: ${esc(d.sample)}</p>`).join('')}</div>`;return}
+  $('#out').innerHTML=`<div class="box">${tag({demo})}<p>Question ${n+1} of ${q.length}</p><h3>${esc(q[n])}</h3><textarea id="a" aria-label="Your answer"></textarea><button id="go">Submit answer</button></div>`;
+  $('#go').onclick=e=>run(e.target,async()=>{const answer=$('#a').value.trim();if(!answer)throw Error('Write an answer first.');
+   const r=await api('ai/evaluate',{...i,question:q[n],answer}),d={...r.result,score:Math.max(0,Math.min(100,Math.round(+r.result.score)||0)),question:q[n],answer,demo:r.demo};
+   await save('interview',d);done.push(d);ask()})};
+ ask()})},
+skills(){const show=r=>{const x=r.result,m=[].concat(x.matched||[]),g=[].concat(x.missing||[]),p=Math.round(m.length/(m.length+g.length||1)*100);
+  $('#out').innerHTML=`<div class="box">${tag(r)}<h2>${p}% match</h2><div class="bar"><i style="width:${p}%"></i></div><h3>You have</h3>${list(m)}<h3>Missing</h3>${list(g)}<h3>What to learn</h3>${list(x.resources)}</div>`};
+ form(pick('role','Desired role',me.roles)+field(['skills','Your current skills (comma separated)'],latest('resume').skills),'Analyze skills',async i=>{const r=await api('ai/skills',i);await save('skills',{...r.result,demo:r.demo});show(r)})}
+};
+function go(){
+ if(!me)return auth();
+ const p=pages[location.hash.slice(1)]?location.hash.slice(1):'dashboard';
+ app.innerHTML=`<div class="shell"><nav>${Object.keys(pages).map(k=>`<a href="#${k}" class="${k===p?'on':''}">${k[0].toUpperCase()+k.slice(1)}</a>`).join('')}<a href="#" id="out_">Exit</a></nav><main>${me.demo?'<p class="demo">Demo mode: no API key, so results are predefined samples.</p>':''}<h1>${p[0].toUpperCase()+p.slice(1)}</h1><div id="view"></div></main></div>`;
+ $('#out_').onclick=async e=>{e.preventDefault();await api('logout',{});me=null;location.hash='';go()};
+ pages[p]();
+}
+function auth(){
+ app.innerHTML=`<main><h1>Prepare smarter. Apply better. Build your career.</h1><p>Your details are saved only in this browser.</p><form class="box">${field(['name','Name'])}${field(['email','Email'])}<button>Start</button></form></main>`;
+ $('form').onsubmit=e=>{e.preventDefault();run(e.submitter,async()=>{await api('start',data(e.target));me=await api('me');go()})};
+}
+onhashchange=go;
+api('me').then(m=>me=m).catch(()=>{}).finally(go);
+</script></body></html>
